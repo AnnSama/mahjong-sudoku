@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b6e4f">
+<meta name="description" content="Маджонг и Судоку в одном приложении. Без рекламы.">
+<title>Маджонг и Судоку — без рекламы</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+[hidden]{display:none !important}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:#f2f2f7;color:#1c1c1e;min-height:100vh;overscroll-behavior:none}
+button{font-family:inherit;touch-action:manipulation}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 12px;background:rgba(242,242,247,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid #d1d1d6}
+.back-btn{background:none;border:none;color:#007aff;font-size:17px;padding:6px 8px 6px 0;cursor:pointer}
+.header-title{flex:1}
+#header-name{font-size:20px;font-weight:700;line-height:1.2}
+#header-sub{font-size:12px;color:#8e8e93}
+main{max-width:480px;margin:0 auto;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 32px)}
+.hero h1{font-size:26px;margin:6px 0}
+.hero p{color:#636366;margin:0 0 18px;font-size:15px;line-height:1.45}
+.game-card{display:flex;align-items:center;width:100%;text-align:left;background:#fff;border:none;border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:0 2px 10px rgba(0,0,0,.06);cursor:pointer;transition:transform .12s}
+.game-card:active{transform:scale(.98)}
+.card-icon{font-size:46px;line-height:1;margin-right:14px}
+.su-icon{display:grid;grid-template-columns:repeat(3,15px);grid-template-rows:repeat(3,15px);grid-column-gap:2px;grid-row-gap:2px}
+.su-icon span{background:#007aff;border-radius:3px}
+.su-icon span:nth-child(2),.su-icon span:nth-child(4),.su-icon span:nth-child(9){background:#34c759}
+.card-text{flex:1;display:flex;flex-direction:column}
+.card-title{font-size:19px;font-weight:700}
+.card-desc{font-size:13px;color:#636366;margin-top:2px}
+.card-stats{font-size:12px;color:#8e8e93;margin-top:5px}
+.card-arrow{font-size:26px;color:#c7c7cc}
+.install-hint{background:#fff;border-radius:12px;padding:14px;font-size:13px;color:#636366;line-height:1.55;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.install-hint b{color:#1c1c1e}
+.hud{display:flex;margin-bottom:10px}
+.hud-item{flex:1;background:#fff;border-radius:10px;padding:8px 6px;font-size:14px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.05);margin-right:8px}
+.hud-item:last-child{margin-right:0}
+#mj-board{position:relative;margin:0 auto 14px;background:linear-gradient(155deg,#0e8a5f,#075c3d);border-radius:14px;box-shadow:inset 0 0 34px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.15);overflow:hidden}
+.mj-tile{position:absolute;display:flex;align-items:center;justify-content:center;background:linear-gradient(#fffef9,#f1ead6);border-radius:5px;box-shadow:0 2px 0 #a79d84,0 3px 5px rgba(0,0,0,.35);cursor:pointer;transition:transform .15s ease,box-shadow .15s ease,opacity .25s ease,filter .2s ease;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mj-tile svg{width:90%;height:90%;pointer-events:none}
+.mj-tile.blocked{filter:brightness(.8) saturate(.8)}
+.mj-tile.selected{box-shadow:0 0 0 3px #ffd60a,0 5px 10px rgba(0,0,0,.45);transform:translateY(-3px)}
+.mj-tile.hint{box-shadow:0 0 0 3px #64d2ff,0 5px 10px rgba(0,0,0,.45);transform:translateY(-3px)}
+.mj-tile.removing{opacity:0;transform:scale(.5) translateY(-10px)}
+.btn-row{display:flex;flex-wrap:wrap;margin:0 -4px 12px}
+.btn-row button{flex:1 1 40%;background:#fff;border:none;border-radius:12px;padding:12px 8px;font-size:14px;font-weight:600;color:#007aff;box-shadow:0 1px 4px rgba(0,0,0,.07);cursor:pointer;margin:0 4px 8px}
+.btn-row button:active{transform:scale(.97)}
+.howto{font-size:13px;color:#8e8e93;line-height:1.55;margin:2px}
+.banner{background:#ff9f0a;color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;font-weight:600;margin-bottom:12px;text-align:center}
+.diff-row{display:flex;margin-bottom:12px}
+.diff-btn{flex:1;background:#fff;border:2px solid transparent;border-radius:10px;padding:9px 4px;font-size:14px;font-weight:600;color:#636366;cursor:pointer;margin-right:8px}
+.diff-btn:last-child{margin-right:0}
+.diff-btn.active{color:#007aff;border-color:#007aff;background:#e8f1ff}
+#su-board{display:grid;grid-template-columns:repeat(9,1fr);width:92vw;max-width:400px;height:92vw;max-height:400px;margin:0 auto 14px;background:#fff;border:2px solid #1c1c1e;border-radius:8px;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.1)}
+.su-cell{position:relative;display:flex;align-items:center;justify-content:center;font-size:22px;border-right:1px solid #d1d1d6;border-bottom:1px solid #d1d1d6;cursor:pointer;background:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.su-cell:nth-child(9n){border-right:none}
+.su-cell:nth-child(n+73){border-bottom:none}
+.su-cell.thick-r{border-right:2px solid #1c1c1e}
+.su-cell.thick-b{border-bottom:2px solid #1c1c1e}
+.su-cell.given{font-weight:700;color:#1c1c1e}
+.su-cell.user{color:#007aff;font-weight:600}
+.su-cell.rel{background:#eaf3ff}
+.su-cell.sel{background:#cfe4ff}
+.su-cell.same{background:#b3d4ff}
+.su-cell.error{background:#ff3b30;color:#fff;animation:shake .3s}
+.su-notes{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:100%;height:100%;padding:2px}
+.su-notes span{font-size:9px;color:#8e8e93;display:flex;align-items:center;justify-content:center}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+#su-pad{display:grid;grid-template-columns:repeat(9,1fr);width:92vw;max-width:400px;margin:0 auto 12px}
+.pad-btn{position:relative;background:#fff;border:none;border-radius:10px;padding:12px 0;font-size:20px;font-weight:700;color:#007aff;box-shadow:0 1px 4px rgba(0,0,0,.08);cursor:pointer;margin-right:5px}
+.pad-btn:last-child{margin-right:0}
+.pad-btn:active{transform:scale(.94);background:#e8f1ff}
+.pad-btn.done{color:#c7c7cc}
+.pad-btn .left{position:absolute;top:3px;right:5px;font-size:10px;color:#8e8e93;font-weight:600}
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+.overlay-card{background:#fff;border-radius:20px;padding:28px 24px;text-align:center;max-width:320px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.overlay-emoji{font-size:56px}
+.overlay-card h2{margin:10px 0 6px;font-size:24px}
+.overlay-card p{color:#636366;font-size:15px;line-height:1.5;margin:0 0 18px}
+#overlay-btn{background:#007aff;color:#fff;border:none;border-radius:12px;padding:13px 20px;font-size:16px;font-weight:700;width:100%;cursor:pointer}
+</style>
+</head>
+<body>
+
+<header>
+  <button id="btn-back" class="back-btn" hidden>‹ Назад</button>
+  <div class="header-title">
+    <div id="header-name">Игры</div>
+    <div id="header-sub">Маджонг и Судоку · без рекламы</div>
+  </div>
+</header>
+
+<main>
+  <!-- ГЛАВНАЯ -->
+  <section id="view-home">
+    <div class="hero">
+      <h1>Во что поиграем?</h1>
+      <p>Две классические игры в одном приложении. Никакой рекламы — только игра.</p>
+    </div>
+    <button class="game-card" id="card-mahjong">
+      <span class="card-icon">🀄</span>
+      <span class="card-text">
+        <span class="card-title">Маджонг</span>
+        <span class="card-desc">Пасьянс: находите одинаковые пары костей</span>
+        <span class="card-stats" id="stats-mahjong"></span>
+      </span>
+      <span class="card-arrow">›</span>
+    </button>
+    <button class="game-card" id="card-sudoku">
+      <span class="card-icon su-icon"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span>
+      <span class="card-text">
+        <span class="card-title">Судоку</span>
+        <span class="card-desc">Классическая головоломка с цифрами 1–9</span>
+        <span class="card-stats" id="stats-sudoku"></span>
+      </span>
+      <span class="card-arrow">›</span>
+    </button>
+    <div class="install-hint">
+      <b>Как установить на iPhone:</b> откройте приложение в Safari, нажмите кнопку «Поделиться» (квадрат со стрелкой внизу) → «На экран „Домой“». Игра появится на рабочем столе как обычное приложение и будет работать без интернета.
+    </div>
+  </section>
+
+  <!-- МАДЖОНГ -->
+  <section id="view-mahjong" hidden>
+    <div class="hud">
+      <div class="hud-item">⏱ <span id="mj-time">0:00</span></div>
+      <div class="hud-item">Осталось пар: <span id="mj-left">44</span></div>
+    </div>
+    <div id="mj-banner" class="banner" hidden></div>
+    <div id="mj-board"></div>
+    <div class="btn-row">
+      <button id="mj-hint">💡 Подсказка</button>
+      <button id="mj-undo">↩ Отменить</button>
+      <button id="mj-shuffle">🔀 Перемешать</button>
+      <button id="mj-new">🆕 Заново</button>
+    </div>
+    <p class="howto">Нажимайте на свободные (яркие) кости, чтобы выбрать две одинаковые. Кость свободна, если сверху ничего нет и слева или справа от неё есть пустое место. Цель — убрать все кости.</p>
+  </section>
+
+  <!-- СУДОКУ -->
+  <section id="view-sudoku" hidden>
+    <div class="hud">
+      <div class="hud-item">⏱ <span id="su-time">0:00</span></div>
+      <div class="hud-item">Ошибки: <span id="su-mistakes">0</span></div>
+      <div class="hud-item">Подсказки: <span id="su-hints">0</span></div>
+    </div>
+    <div class="diff-row">
+      <button class="diff-btn active" data-diff="easy">Лёгкий</button>
+      <button class="diff-btn" data-diff="medium">Средний</button>
+      <button class="diff-btn" data-diff="hard">Сложный</button>
+    </div>
+    <div id="su-board"></div>
+    <div id="su-pad"></div>
+    <div class="btn-row">
+      <button id="su-notes">✏️ Заметки: выкл</button>
+      <button id="su-erase">⌫ Стереть</button>
+      <button id="su-hint">💡 Подсказка</button>
+      <button id="su-new">🆕 Новая игра</button>
+    </div>
+    <p class="howto">Заполните сетку 9×9 так, чтобы в каждой строке, столбце и квадрате 3×3 были цифры 1–9 без повторов. Режим «Заметки» позволяет ставить карандашные пометки.</p>
+  </section>
+</main>
+
+<div id="overlay" hidden>
+  <div class="overlay-card">
+    <div class="overlay-emoji" id="overlay-emoji">🎉</div>
+    <h2 id="overlay-title">Победа!</h2>
+    <p id="overlay-text"></p>
+    <button id="overlay-btn">Играть ещё</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ---------- helpers ----------
+function $(id){ return document.getElementById(id); }
+function shuffle(arr){ for(var i=arr.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=arr[i]; arr[i]=arr[j]; arr[j]=t; } return arr; }
+function fmtTime(s){ var m=Math.floor(s/60), r=s%60; return m+":"+(r<10?"0":"")+r; }
+function buzz(){ try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){} }
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+// ---------- stats ----------
+var stats = JSON.parse(lsGet("mj_su_stats") || '{"mahjong":{"played":0,"won":0},"sudoku":{"played":0,"won":0}}');
+function saveStats(){ lsSet("mj_su_stats", JSON.stringify(stats)); }
+function renderStats(){
+  $("stats-mahjong").textContent = stats.mahjong.played ? ("Сыграно: "+stats.mahjong.played+" · Побед: "+stats.mahjong.won) : "Ещё не играли";
+  $("stats-sudoku").textContent = stats.sudoku.played ? ("Сыграно: "+stats.sudoku.played+" · Побед: "+stats.sudoku.won) : "Ещё не играли";
+}
+
+// ---------- overlay & banner ----------
+var overlayAction = null;
+function showOverlay(emoji, title, text, action){
+  $("overlay-emoji").textContent = emoji;
+  $("overlay-title").textContent = title;
+  $("overlay-text").textContent = text;
+  overlayAction = action;
+  $("overlay").hidden = false;
+}
+$("overlay-btn").addEventListener("click", function(){
+  $("overlay").hidden = true;
+  if(overlayAction) overlayAction();
+});
+function showBanner(text){ var b=$("mj-banner"); b.textContent=text; b.hidden=false; }
+function hideBanner(){ $("mj-banner").hidden = true; }
+
+// ---------- navigation ----------
+var currentView = "home";
+function show(view){
+  currentView = view;
+  $("view-home").hidden = (view !== "home");
+  $("view-mahjong").hidden = (view !== "mahjong");
+  $("view-sudoku").hidden = (view !== "sudoku");
+  $("btn-back").hidden = (view === "home");
+  $("header-name").textContent = view === "home" ? "Игры" : (view === "mahjong" ? "Маджонг" : "Судоку");
+  window.scrollTo(0,0);
+  if(view === "mahjong") mjResize();
+}
+$("card-mahjong").addEventListener("click", function(){ show("mahjong"); if(!mj.active) mjNewGame(); });
+$("card-sudoku").addEventListener("click", function(){ show("sudoku"); if(!su.active) suNewGame(); });
+$("btn-back").addEventListener("click", function(){ show("home"); renderStats(); });
+window.addEventListener("resize", function(){ if(currentView === "mahjong") mjResize(); });
+
+// ============================================================
+// МАДЖОНГ (пасьянс)
+// ============================================================
+var MJ_LAYOUT = [
+  [".XXXXXX.","XXXXXXXX","XXXXXXXX","XXXXXXXX","XXXXXXXX","XXXXXXXX","XXXXXXXX","XXXXXXXX",".XXXXXX."],
+  ["........","........","..XXXX..","..XXXX..","..XXXX..","..XXXX..","........","........","........"],
+  ["........","........","........","...XX...","...XX...","........","........","........","........"]
+];
+var MJ_COLS = 8, MJ_ROWS = 9;
+
+var DOT_PATTERNS = [null,
+  [[1,1]],
+  [[0,0],[2,2]],
+  [[0,0],[1,1],[2,2]],
+  [[0,0],[2,0],[0,2],[2,2]],
+  [[0,0],[2,0],[1,1],[0,2],[2,2]],
+  [[0,0],[0,1],[0,2],[2,0],[2,1],[2,2]],
+  [[0,0],[0,1],[0,2],[1,0],[2,0],[2,1],[2,2]],
+  [[0,0],[0,1],[0,2],[1,0],[1,2],[2,0],[2,1],[2,2]],
+  [[0,0],[1,0],[2,0],[0,1],[1,1],[2,1],[0,2],[1,2],[2,2]]
+];
+var DOT_COLORS = ["#c0392b","#2471a3","#1a7a2e"];
+var CJK_FONT = "'Hiragino Sans GB','PingFang SC','Noto Sans CJK SC',sans-serif";
+
+function tileSVG(suit, rank){
+  var inner = "";
+  if(suit === "circles" || suit === "bamboo"){
+    var pts = DOT_PATTERNS[rank];
+    for(var i=0;i<pts.length;i++){
+      var px = 10 + pts[i][0]*10, py = 13 + pts[i][1]*13;
+      var col = DOT_COLORS[i % 3];
+      if(suit === "circles") inner += '<circle cx="'+px+'" cy="'+py+'" r="4.6" fill="'+col+'"/>';
+      else inner += '<rect x="'+(px-3)+'" y="'+(py-8)+'" width="6" height="16" rx="3" fill="'+col+'"/>';
+    }
+    if(rank === 1 && suit === "bamboo") inner = '<rect x="15" y="10" width="10" height="34" rx="5" fill="#1a7a2e"/>';
+  } else if(suit === "characters"){
+    var cn = ["一","二","三","四","五","六","七","八","九"][rank-1];
+    inner = '<text x="20" y="24" text-anchor="middle" font-family="'+CJK_FONT+'" font-size="17" font-weight="bold" fill="#1a3a8f">'+cn+'</text>'
+          + '<text x="20" y="47" text-anchor="middle" font-family="'+CJK_FONT+'" font-size="19" font-weight="bold" fill="#c0392b">萬</text>';
+  } else if(suit === "wind"){
+    var w = ["東","南","西","北"][rank-1];
+    inner = '<text x="20" y="37" text-anchor="middle" font-family="'+CJK_FONT+'" font-size="27" font-weight="bold" fill="#1a3a8f">'+w+'</text>';
+  } else if(suit === "dragon"){
+    if(rank === 1) inner = '<text x="20" y="37" text-anchor="middle" font-family="'+CJK_FONT+'" font-size="27" font-weight="bold" fill="#c0392b">中</text>';
+    else if(rank === 2) inner = '<text x="20" y="37" text-anchor="middle" font-family="'+CJK_FONT+'" font-size="27" font-weight="bold" fill="#1a7a2e">發</text>';
+    else inner = '<rect x="12" y="13" width="16" height="28" rx="2" fill="none" stroke="#2471a3" stroke-width="3.5"/>';
+  } else if(suit === "flower"){
+    var f = ["梅","蘭","菊","竹"][rank-1];
+    inner = '<text x="20" y="37" text-anchor="middle" font-family="'+CJK_FONT+'" font-size="26" font-weight="bold" fill="#c2185b">'+f+'</text>';
+  } else if(suit === "season"){
+    var s = ["春","夏","秋","冬"][rank-1];
+    inner = '<text x="20" y="37" text-anchor="middle" font-family="'+CJK_FONT+'" font-size="26" font-weight="bold" fill="#00897b">'+s+'</text>';
+  }
+  return '<svg viewBox="0 0 40 54" xmlns="http://www.w3.org/2000/svg">'+inner+'</svg>';
+}
+
+function tileKey(suit, rank){
+  if(suit === "flower" || suit === "season") return suit;
+  return suit + rank;
+}
+
+function mjPositions(){
+  var pos = [];
+  for(var z=0; z<MJ_LAYOUT.length; z++){
+    for(var y=0; y<MJ_LAYOUT[z].length; y++){
+      for(var x=0; x<MJ_LAYOUT[z][y].length; x++){
+        if(MJ_LAYOUT[z][y][x] === "X") pos.push({x:x, y:y, z:z});
+      }
+    }
+  }
+  return pos;
+}
+
+function mjDeck(){
+  var pairs = [], r, i;
+  for(r=1;r<=9;r++){ pairs.push(["bamboo",r],["circles",r],["characters",r]); }
+  for(i=0;i<4;i++) pairs.push(["wind",i+1]);
+  for(i=0;i<3;i++) pairs.push(["dragon",i+1]);
+  pairs.push(["flower",1],["flower",2],["season",1],["season",2]);
+  for(r=1;r<=6;r++) pairs.push(["bamboo",r]);
+  return pairs; // 44 пары = 88 костей
+}
+
+function mjIsFree(p, placed){
+  var above = placed[p.x+","+p.y+","+(p.z+1)];
+  if(above && !above.removed) return false;
+  var l = placed[(p.x-1)+","+p.y+","+p.z];
+  var r = placed[(p.x+1)+","+p.y+","+p.z];
+  var lb = l && !l.removed, rb = r && !r.removed;
+  return !lb || !rb;
+}
+
+// Раскладывает пары так, чтобы поле гарантированно было решаемым:
+// каждая пара ставится на две свободные позиции, поэтому удаление
+// в обратном порядке всегда работает.
+function mjPlace(positions, pairs){
+  var placed = {};
+  var remaining = positions.slice();
+  var deck = pairs.slice();
+  while(remaining.length){
+    var free = [], i;
+    for(i=0;i<remaining.length;i++){ if(mjIsFree(remaining[i], placed)) free.push(remaining[i]); }
+    if(free.length < 2 || deck.length === 0) return null;
+    shuffle(free);
+    var a = free[0], b = free[1];
+    var pair = deck.pop();
+    placed[a.x+","+a.y+","+a.z] = {suit:pair[0], rank:pair[1], key:tileKey(pair[0],pair[1]), pos:a, removed:false};
+    placed[b.x+","+b.y+","+b.z] = {suit:pair[0], rank:pair[1], key:tileKey(pair[0],pair[1]), pos:b, removed:false};
+    remaining.splice(remaining.indexOf(a),1);
+    remaining.splice(remaining.indexOf(b),1);
+  }
+  return placed;
+}
+
+var mj = { active:false, placed:{}, selected:null, history:[], seconds:0, timer:null, started:false };
+
+function mjNewGame(){
+  var positions = mjPositions();
+  var pairs = mjDeck();
+  var placed = null, tries = 0;
+  while(!placed && tries < 100){ placed = mjPlace(positions, shuffle(pairs.slice())); tries++; }
+  if(!placed) return;
+  mj.placed = placed;
+  mj.selected = null;
+  mj.history = [];
+  mj.seconds = 0;
+  mj.started = false;
+  mj.active = true;
+  stats.mahjong.played++; saveStats();
+  clearInterval(mj.timer); mj.timer = null;
+  $("mj-time").textContent = "0:00";
+  hideBanner();
+  mjRender();
+  mjUpdateHUD();
+}
+
+function mjRender(){
+  var board = $("mj-board");
+  board.innerHTML = "";
+  var keys = Object.keys(mj.placed);
+  keys.sort(function(k1,k2){
+    var a = mj.placed[k1].pos, b = mj.placed[k2].pos;
+    return (a.z-b.z) || (a.y-b.y) || (a.x-b.x);
+  });
+  keys.forEach(function(k){
+    var t = mj.placed[k];
+    var el = document.createElement("div");
+    el.className = "mj-tile";
+    el.innerHTML = tileSVG(t.suit, t.rank);
+    el.addEventListener("click", function(){ mjTap(k); });
+    board.appendChild(el);
+    t.el = el;
+  });
+  mjResize();
+  mjRefreshStates();
+}
+
+function mjResize(){
+  if(!mj.active) return;
+  var board = $("mj-board");
+  var avail = Math.min(window.innerWidth - 24, 430);
+  var tw = Math.floor((avail - 26) / MJ_COLS);
+  var th = Math.round(tw * 1.38);
+  var off = Math.round(tw * 0.12);
+  board.style.width = (MJ_COLS*tw + 16 + off*2) + "px";
+  board.style.height = (MJ_ROWS*th + 16 + off*2) + "px";
+  Object.keys(mj.placed).forEach(function(k){
+    var t = mj.placed[k];
+    t.el.style.width = tw + "px";
+    t.el.style.height = th + "px";
+    t.el.style.left = (8 + t.pos.x*tw - t.pos.z*off) + "px";
+    t.el.style.top = (8 + t.pos.y*th - t.pos.z*off) + "px";
+    t.el.style.zIndex = t.pos.z*100 + t.pos.y*10 + t.pos.x;
+  });
+}
+
+function mjRefreshStates(){
+  Object.keys(mj.placed).forEach(function(k){
+    var t = mj.placed[k];
+    if(t.removed){ t.el.style.display = "none"; return; }
+    t.el.style.display = "flex";
+    var free = mjIsFree(t.pos, mj.placed);
+    t.el.classList.toggle("blocked", !free);
+    t.el.classList.toggle("selected", mj.selected === k);
+  });
+}
+
+function mjStartTimer(){
+  clearInterval(mj.timer);
+  mj.timer = setInterval(function(){ mj.seconds++; $("mj-time").textContent = fmtTime(mj.seconds); }, 1000);
+}
+
+function mjUpdateHUD(){
+  var left = 0;
+  Object.keys(mj.placed).forEach(function(k){ if(!mj.placed[k].removed) left++; });
+  $("mj-left").textContent = left / 2;
+}
+
+function mjAllRemoved(){
+  return Object.keys(mj.placed).every(function(k){ return mj.placed[k].removed; });
+}
+
+function mjAnyMove(){
+  var seen = {};
+  var keys = Object.keys(mj.placed);
+  for(var i=0;i<keys.length;i++){
+    var t = mj.placed[keys[i]];
+    if(t.removed) continue;
+    if(!mjIsFree(t.pos, mj.placed)) continue;
+    if(seen[t.key]) return true;
+    seen[t.key] = true;
+  }
+  return false;
+}
+
+function mjTap(k){
+  var t = mj.placed[k];
+  if(!t || t.removed) return;
+  if(!mjIsFree(t.pos, mj.placed)) return;
+  if(!mj.started){ mj.started = true; mjStartTimer(); }
+  if(mj.selected === k){ mj.selected = null; mjRefreshStates(); return; }
+  if(mj.selected){
+    var s = mj.placed[mj.selected];
+    if(s.key === t.key){
+      s.removed = true; t.removed = true;
+      mj.history.push([mj.selected, k]);
+      mj.selected = null;
+      s.el.classList.add("removing"); t.el.classList.add("removing");
+      buzz();
+      setTimeout(function(){ mjRefreshStates(); }, 220);
+      mjUpdateHUD();
+      if(mjAllRemoved()) mjWin();
+      else if(!mjAnyMove()) showBanner("Ходов больше нет. Попробуйте «Перемешать» или «Отменить».");
+      return;
+    }
+  }
+  mj.selected = k;
+  mjRefreshStates();
+}
+
+function mjWin(){
+  clearInterval(mj.timer);
+  mj.active = false;
+  stats.mahjong.won++; saveStats();
+  showOverlay("🏆", "Победа!", "Вы разобрали все кости за " + fmtTime(mj.seconds) + ". Отличная игра!", function(){ mjNewGame(); });
+}
+
+$("mj-new").addEventListener("click", function(){ mjNewGame(); });
+$("mj-undo").addEventListener("click", function(){
+  var last = mj.history.pop();
+  if(!last) return;
+  mj.placed[last[0]].removed = false;
+  mj.placed[last[1]].removed = false;
+  mj.selected = null;
+  hideBanner();
+  mjRefreshStates();
+  mjUpdateHUD();
+});
+$("mj-shuffle").addEventListener("click", function(){
+  var activePos = [], pairsMap = {};
+  Object.keys(mj.placed).forEach(function(k){
+    var t = mj.placed[k];
+    if(!t.removed){
+      activePos.push(t.pos);
+      if(!pairsMap[t.key]) pairsMap[t.key] = [];
+      pairsMap[t.key].push(t);
+    }
+  });
+  if(activePos.length === 0) return;
+  var pairs = [];
+  Object.keys(pairsMap).forEach(function(key){
+    var arr = pairsMap[key];
+    for(var i=0;i<arr.length;i+=2) pairs.push([arr[i].suit, arr[i].rank]);
+  });
+  var placed = null, tries = 0;
+  while(!placed && tries < 100){ placed = mjPlace(activePos, shuffle(pairs.slice())); tries++; }
+  if(!placed) return;
+  mj.placed = placed;
+  mj.history = [];
+  mj.selected = null;
+  hideBanner();
+  mjRender();
+  mjUpdateHUD();
+});
+$("mj-hint").addEventListener("click", function(){
+  var seen = {}, found = null;
+  Object.keys(mj.placed).forEach(function(k){
+    var t = mj.placed[k];
+    if(t.removed || !mjIsFree(t.pos, mj.placed)) return;
+    if(seen[t.key] && !found) found = [seen[t.key], k];
+    else seen[t.key] = k;
+  });
+  if(!found){ showBanner("Нет доступных пар. Используйте «Перемешать» или «Отменить»."); return; }
+  found.forEach(function(k){ mj.placed[k].el.classList.add("hint"); });
+  setTimeout(function(){ found.forEach(function(k){ mj.placed[k].el.classList.remove("hint"); }); }, 1600);
+});
+$("mj-board").addEventListener("contextmenu", function(e){ e.preventDefault(); });
+
+// ============================================================
+// СУДОКУ
+// ============================================================
+var su = { active:false, puzzle:null, solution:null, givens:null, notes:{}, selected:null,
+           notesMode:false, mistakes:0, hints:0, seconds:0, timer:null, diff:"easy",
+           started:false, highlightNum:0, cellEls:[], padEls:{} };
+
+function suEmptyGrid(){ var g=[]; for(var i=0;i<9;i++) g.push([0,0,0,0,0,0,0,0,0]); return g; }
+
+function suCandidates(g, r, c){
+  var used = {};
+  for(var i=0;i<9;i++){ used[g[r][i]] = true; used[g[i][c]] = true; }
+  var br = r - (r%3), bc = c - (c%3);
+  for(var dr=0;dr<3;dr++) for(var dc=0;dc<3;dc++) used[g[br+dr][bc+dc]] = true;
+  var res = [];
+  for(var n=1;n<=9;n++) if(!used[n]) res.push(n);
+  return res;
+}
+
+function suSolve(g){
+  var best = null, bestCands = null, r, c;
+  for(r=0;r<9;r++) for(c=0;c<9;c++){
+    if(g[r][c] === 0){
+      var cands = suCandidates(g,r,c);
+      if(cands.length === 0) return false;
+      if(!best || cands.length < bestCands.length){ best = [r,c]; bestCands = cands; }
+    }
+  }
+  if(!best) return true;
+  var shuffled = shuffle(bestCands.slice());
+  for(var i=0;i<shuffled.length;i++){
+    g[best[0]][best[1]] = shuffled[i];
+    if(suSolve(g)) return true;
+    g[best[0]][best[1]] = 0;
+  }
+  return false;
+}
+
+function suCount(g, limit){
+  var best = null, bestCands = null, r, c;
+  for(r=0;r<9;r++) for(c=0;c<9;c++){
+    if(g[r][c] === 0){
+      var cands = suCandidates(g,r,c);
+      if(cands.length === 0) return 0;
+      if(!best || cands.length < bestCands.length){ best = [r,c]; bestCands = cands; }
+    }
+  }
+  if(!best) return 1;
+  var total = 0;
+  for(var i=0;i<bestCands.length;i++){
+    g[best[0]][best[1]] = bestCands[i];
+    total += suCount(g, limit);
+    g[best[0]][best[1]] = 0;
+    if(total >= limit) return total;
+  }
+  return total;
+}
+
+// Генератор: решает пустую сетку, затем убирает клетки,
+// сохраняя единственность решения.
+function suGenerate(targetGivens){
+  var g = suEmptyGrid();
+  suSolve(g);
+  var solution = g.map(function(row){ return row.slice(); });
+  var cells = [];
+  for(var r=0;r<9;r++) for(var c=0;c<9;c++) cells.push([r,c]);
+  shuffle(cells);
+  var givens = 81;
+  for(var i=0;i<cells.length && givens > targetGivens;i++){
+    var rr = cells[i][0], cc = cells[i][1];
+    var backup = g[rr][cc];
+    g[rr][cc] = 0;
+    var copy = g.map(function(row){ return row.slice(); });
+    if(suCount(copy, 2) !== 1) g[rr][cc] = backup;
+    else givens--;
+  }
+  return { puzzle: g, solution: solution };
+}
+
+function suNewGame(){
+  var targets = { easy: 42, medium: 34, hard: 28 };
+  var gen = suGenerate(targets[su.diff]);
+  su.puzzle = gen.puzzle;
+  su.solution = gen.solution;
+  su.givens = gen.puzzle.map(function(row){ return row.map(function(v){ return v !== 0; }); });
+  su.notes = {};
+  su.selected = null;
+  su.highlightNum = 0;
+  su.mistakes = 0;
+  su.hints = 0;
+  su.seconds = 0;
+  su.started = false;
+  su.active = true;
+  stats.sudoku.played++; saveStats();
+  clearInterval(su.timer); su.timer = null;
+  $("su-time").textContent = "0:00";
+  $("su-mistakes").textContent = "0";
+  $("su-hints").textContent = "0";
+  suRender();
+}
+
+function suRender(){
+  var board = $("su-board");
+  board.innerHTML = "";
+  su.cellEls = [];
+  for(var r=0;r<9;r++){
+    su.cellEls.push([]);
+    for(var c=0;c<9;c++){
+      (function(r,c){
+        var el = document.createElement("div");
+        el.className = "su-cell";
+        el.addEventListener("click", function(){ suSelect(r,c); });
+        board.appendChild(el);
+        su.cellEls[r].push(el);
+      })(r,c);
+    }
+  }
+  suRenderPad();
+  suRefresh();
+}
+
+function suRenderPad(){
+  var pad = $("su-pad");
+  pad.innerHTML = "";
+  su.padEls = {};
+  for(var n=1;n<=9;n++){
+    (function(n){
+      var b = document.createElement("button");
+      b.className = "pad-btn";
+      b.innerHTML = n + '<span class="left"></span>';
+      b.addEventListener("click", function(){
+        if(su.selected && !su.givens[su.selected[0]][su.selected[1]]){
+          suInput(n);
+        } else {
+          su.highlightNum = (su.highlightNum === n) ? 0 : n;
+          suRefresh();
+        }
+      });
+      pad.appendChild(b);
+      su.padEls[n] = b;
+    })(n);
+  }
+}
+
+function suRefresh(){
+  var sel = su.selected;
+  var selVal = sel ? su.puzzle[sel[0]][sel[1]] : 0;
+  var hl = su.highlightNum || 0;
+  for(var r=0;r<9;r++) for(var c=0;c<9;c++){
+    var el = su.cellEls[r][c];
+    var v = su.puzzle[r][c];
+    var cls = "su-cell";
+    if(c === 2 || c === 5) cls += " thick-r";
+    if(r === 2 || r === 5) cls += " thick-b";
+    if(su.givens[r][c]) cls += " given"; else if(v !== 0) cls += " user";
+    if(sel && (r === sel[0] || c === sel[1] || (Math.floor(r/3) === Math.floor(sel[0]/3) && Math.floor(c/3) === Math.floor(sel[1]/3)))) cls += " rel";
+    if(selVal !== 0 && v === selVal) cls += " same";
+    if(hl !== 0 && v === hl) cls += " same";
+    if(sel && r === sel[0] && c === sel[1]) cls += " sel";
+    el.className = cls;
+    el.innerHTML = "";
+    if(v !== 0) el.textContent = v;
+    else if(su.notes[r+","+c]){
+      var ng = document.createElement("div");
+      ng.className = "su-notes";
+      for(var n=1;n<=9;n++){
+        var s = document.createElement("span");
+        if(su.notes[r+","+c][n]) s.textContent = n;
+        ng.appendChild(s);
+      }
+      el.appendChild(ng);
+    }
+  }
+  var counts = {};
+  for(var r2=0;r2<9;r2++) for(var c2=0;c2<9;c2++){
+    var vv = su.puzzle[r2][c2];
+    if(vv) counts[vv] = (counts[vv] || 0) + 1;
+  }
+  for(var n2=1;n2<=9;n2++){
+    var btn = su.padEls[n2];
+    var left = 9 - (counts[n2] || 0);
+    btn.querySelector(".left").textContent = left > 0 ? left : "";
+    btn.classList.toggle("done", left <= 0);
+  }
+}
+
+function suSelect(r, c){
+  su.selected = [r, c];
+  su.highlightNum = 0;
+  suRefresh();
+}
+
+function suStartTimer(){
+  clearInterval(su.timer);
+  su.timer = setInterval(function(){ su.seconds++; $("su-time").textContent = fmtTime(su.seconds); }, 1000);
+}
+
+function suInput(n){
+  if(!su.active || !su.selected) return;
+  var r = su.selected[0], c = su.selected[1];
+  if(su.givens[r][c]) return;
+  if(!su.started){ su.started = true; suStartTimer(); }
+  if(su.notesMode){
+    var key = r + "," + c;
+    if(!su.notes[key]) su.notes[key] = {};
+    if(su.notes[key][n]) delete su.notes[key][n]; else su.notes[key][n] = true;
+    suRefresh();
+    return;
+  }
+  su.puzzle[r][c] = n;
+  delete su.notes[r+","+c];
+  var wrong = (n !== su.solution[r][c]);
+  suRefresh();
+  if(wrong){
+    su.mistakes++;
+    $("su-mistakes").textContent = su.mistakes;
+    buzz();
+    var el = su.cellEls[r][c];
+    el.classList.add("error");
+    setTimeout(function(){ el.classList.remove("error"); }, 500);
+  } else if(suCheckWin()){
+    suWin();
+  }
+}
+
+function suErase(){
+  if(!su.active || !su.selected) return;
+  var r = su.selected[0], c = su.selected[1];
+  if(su.givens[r][c]) return;
+  su.puzzle[r][c] = 0;
+  delete su.notes[r+","+c];
+  suRefresh();
+}
+
+function suHint(){
+  if(!su.active) return;
+  var target = null, r, c;
+  if(su.selected){
+    r = su.selected[0]; c = su.selected[1];
+    if(!su.givens[r][c] && su.puzzle[r][c] !== su.solution[r][c]) target = [r,c];
+  }
+  if(!target){
+    var empties = [];
+    for(r=0;r<9;r++) for(c=0;c<9;c++)
+      if(!su.givens[r][c] && su.puzzle[r][c] !== su.solution[r][c]) empties.push([r,c]);
+    if(!empties.length) return;
+    target = empties[Math.floor(Math.random()*empties.length)];
+  }
+  if(!su.started){ su.started = true; suStartTimer(); }
+  su.puzzle[target[0]][target[1]] = su.solution[target[0]][target[1]];
+  su.givens[target[0]][target[1]] = true;
+  delete su.notes[target[0]+","+target[1]];
+  su.hints++;
+  $("su-hints").textContent = su.hints;
+  su.selected = target;
+  suRefresh();
+  if(suCheckWin()) suWin();
+}
+
+function suCheckWin(){
+  for(var r=0;r<9;r++) for(var c=0;c<9;c++)
+    if(su.puzzle[r][c] !== su.solution[r][c]) return false;
+  return true;
+}
+
+function suWin(){
+  clearInterval(su.timer);
+  su.active = false;
+  stats.sudoku.won++; saveStats();
+  showOverlay("🎉", "Судоку решено!",
+    "Время: " + fmtTime(su.seconds) + " · Ошибок: " + su.mistakes + " · Подсказок: " + su.hints,
+    function(){ suNewGame(); });
+}
+
+$("su-new").addEventListener("click", function(){ suNewGame(); });
+$("su-erase").addEventListener("click", function(){ suErase(); });
+$("su-hint").addEventListener("click", function(){ suHint(); });
+$("su-notes").addEventListener("click", function(){
+  su.notesMode = !su.notesMode;
+  this.textContent = su.notesMode ? "✏️ Заметки: вкл" : "✏️ Заметки: выкл";
+  this.style.background = su.notesMode ? "#e8f1ff" : "#fff";
+});
+var diffBtns = document.querySelectorAll(".diff-btn");
+for(var di=0; di<diffBtns.length; di++){
+  (function(btn){
+    btn.addEventListener("click", function(){
+      for(var j=0;j<diffBtns.length;j++) diffBtns[j].classList.remove("active");
+      btn.classList.add("active");
+      su.diff = btn.getAttribute("data-diff");
+      suNewGame();
+    });
+  })(diffBtns[di]);
+}
+document.addEventListener("keydown", function(e){
+  if(currentView !== "sudoku") return;
+  var n = parseInt(e.key, 10);
+  if(n >= 1 && n <= 9) suInput(n);
+  else if(e.key === "Backspace" || e.key === "Delete") suErase();
+});
+
+// ---------- init ----------
+renderStats();
+show("home");
+</script>
+</body>
+</html>
