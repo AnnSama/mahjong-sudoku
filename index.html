@@ -320,24 +320,39 @@ function mjIsFree(p, placed){
   return !lb || !rb;
 }
 
-// Раскладывает пары так, чтобы поле гарантированно было решаемым:
-// каждая пара ставится на две свободные позиции, поэтому удаление
-// в обратном порядке всегда работает.
+// Создаёт гарантированно решаемую раскладку: сначала на полном поле
+// строится последовательность легальных снятий, затем каждой паре
+// позиций назначается одинаковое значение.
 function mjPlace(positions, pairs){
-  var placed = {};
   var remaining = positions.slice();
-  var deck = pairs.slice();
+  var active = {};
+  var groups = [];
+  var i;
+  for(i=0;i<positions.length;i++){
+    var p = positions[i];
+    active[p.x+","+p.y+","+p.z] = {pos:p, removed:false};
+  }
   while(remaining.length){
-    var free = [], i;
-    for(i=0;i<remaining.length;i++){ if(mjIsFree(remaining[i], placed)) free.push(remaining[i]); }
-    if(free.length < 2 || deck.length === 0) return null;
+    var free = [];
+    for(i=0;i<remaining.length;i++){
+      if(mjIsFree(remaining[i], active)) free.push(remaining[i]);
+    }
+    if(free.length < 2 || groups.length >= pairs.length) return null;
     shuffle(free);
     var a = free[0], b = free[1];
-    var pair = deck.pop();
-    placed[a.x+","+a.y+","+a.z] = {suit:pair[0], rank:pair[1], key:tileKey(pair[0],pair[1]), pos:a, removed:false};
-    placed[b.x+","+b.y+","+b.z] = {suit:pair[0], rank:pair[1], key:tileKey(pair[0],pair[1]), pos:b, removed:false};
+    groups.push([a,b]);
+    active[a.x+","+a.y+","+a.z].removed = true;
+    active[b.x+","+b.y+","+b.z].removed = true;
     remaining.splice(remaining.indexOf(a),1);
     remaining.splice(remaining.indexOf(b),1);
+  }
+  if(groups.length !== pairs.length) return null;
+  var placed = {};
+  for(i=0;i<groups.length;i++){
+    var pair = pairs[i];
+    var a = groups[i][0], b = groups[i][1];
+    placed[a.x+","+a.y+","+a.z] = {suit:pair[0], rank:pair[1], key:tileKey(pair[0],pair[1]), pos:a, removed:false};
+    placed[b.x+","+b.y+","+b.z] = {suit:pair[0], rank:pair[1], key:tileKey(pair[0],pair[1]), pos:b, removed:false};
   }
   return placed;
 }
