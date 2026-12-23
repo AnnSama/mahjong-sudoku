@@ -125,6 +125,14 @@ body.mahjong-mode #view-mahjong{margin:0}
 body.mahjong-mode .hud{margin:0 4px 8px}
 body.mahjong-mode .btn-row,body.mahjong-mode .howto{margin-left:6px;margin-right:6px}
 @media (min-width:600px){body.mahjong-mode main{max-width:560px;margin-left:auto;margin-right:auto}}
+.sound-toggle{flex:0 0 auto;width:42px;height:42px;border:1px solid #d8c39d;border-radius:50%;background:#fff7e8;color:#8b5a2b;font-size:20px;box-shadow:0 2px 6px rgba(71,54,31,.12);cursor:pointer}
+.sound-toggle:active{transform:scale(.94)}
+.mj-style-row{display:flex;justify-content:center;margin:0 0 8px}
+.mj-skin-toggle{border:1px solid #d5bd8e;border-radius:20px;padding:7px 14px;background:#f8edd6;color:#725333;font-size:13px;font-weight:700;box-shadow:0 2px 5px rgba(20,35,20,.15);cursor:pointer}
+.mj-skin-toggle:active{transform:scale(.97)}
+.mj-tile.selected{outline:3px solid #fff8e7;box-shadow:0 0 0 4px #ed8c32,0 0 18px 8px rgba(255,184,78,.9),0 10px 15px rgba(14,31,18,.55),inset 0 0 0 2px #fff8e7;transform:translateY(-6px) scale(1.07)}
+.mj-tile.hint{outline:2px solid #fff8d6;box-shadow:0 0 0 4px #f4c447,0 0 17px 7px rgba(255,225,103,.85),0 8px 12px rgba(14,31,18,.5);transform:translateY(-5px) scale(1.05)}
+.mj-tile.nature-tile{background:linear-gradient(145deg,#fffdf5,#f3e8cd);border-color:#d5b979}
 </style>
 </head>
 <body>
@@ -135,6 +143,7 @@ body.mahjong-mode .btn-row,body.mahjong-mode .howto{margin-left:6px;margin-right
     <div id="header-name">Игры</div>
     <div id="header-sub">Маджонг и Судоку · без рекламы</div>
   </div>
+  <button id="sound-toggle" class="sound-toggle" aria-label="Выключить звуки">🔊</button>
 </header>
 
 <main>
@@ -174,6 +183,7 @@ body.mahjong-mode .btn-row,body.mahjong-mode .howto{margin-left:6px;margin-right
       <div class="hud-item">Осталось пар: <span id="mj-left">44</span></div>
     </div>
     <div id="mj-banner" class="banner" hidden></div>
+    <div class="mj-style-row"><button id="mj-skin" class="mj-skin-toggle">🌿 Костяшки: классика</button></div>
     <div id="mj-board"></div>
     <div class="btn-row">
       <button id="mj-hint">💡 Подсказка</button>
@@ -228,6 +238,54 @@ function buzz(){ try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){} }
 function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
 function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
 
+// Короткие синтезированные звуки, без внешних файлов и сетевых запросов.
+var soundEnabled = lsGet("mj_sound_enabled") !== "0";
+var audioCtx = null;
+function refreshSoundButton(){
+  var b = $("sound-toggle");
+  if(!b) return;
+  b.textContent = soundEnabled ? "🔊" : "🔇";
+  b.setAttribute("aria-label", soundEnabled ? "Выключить звуки" : "Включить звуки");
+  b.setAttribute("aria-pressed", soundEnabled ? "true" : "false");
+}
+function playSound(kind){
+  if(!soundEnabled) return;
+  try{
+    var AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if(!AudioCtor) return;
+    if(!audioCtx) audioCtx = new AudioCtor();
+    if(audioCtx.state === "suspended" && audioCtx.resume) audioCtx.resume();
+    var notes = {
+      tap:[[720,0,.045,"triangle"]],
+      note:[[659,0,.075,"sine"]],
+      match:[[523,0,.08,"sine"],[659,.07,.09,"sine"],[784,.14,.13,"sine"]],
+      hint:[[740,0,.08,"sine"],[988,.09,.12,"sine"]],
+      undo:[[620,0,.07,"triangle"],[440,.08,.11,"triangle"]],
+      shuffle:[[440,0,.07,"sine"],[587,.07,.07,"sine"],[740,.14,.10,"sine"]],
+      win:[[523,0,.12,"sine"],[659,.11,.12,"sine"],[784,.22,.14,"sine"],[1047,.34,.22,"sine"]],
+      error:[[280,0,.12,"triangle"]],
+      ui:[[600,0,.055,"sine"]]
+    }[kind] || [[600,0,.05,"sine"]];
+    var now = audioCtx.currentTime;
+    for(var i=0;i<notes.length;i++){
+      var n=notes[i], osc=audioCtx.createOscillator(), gain=audioCtx.createGain(), start=now+n[1];
+      osc.type=n[3]; osc.frequency.setValueAtTime(n[0],start);
+      gain.gain.setValueAtTime(.0001,start);
+      gain.gain.linearRampToValueAtTime(kind === "tap" ? .035 : .055,start+.012);
+      gain.gain.exponentialRampToValueAtTime(.0001,start+n[2]);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(start); osc.stop(start+n[2]+.015);
+    }
+  }catch(e){}
+}
+$("sound-toggle").addEventListener("click", function(){
+  soundEnabled = !soundEnabled;
+  lsSet("mj_sound_enabled", soundEnabled ? "1" : "0");
+  refreshSoundButton();
+  if(soundEnabled) playSound("ui");
+});
+refreshSoundButton();
+
 // ---------- stats ----------
 var stats = JSON.parse(lsGet("mj_su_stats") || '{"mahjong":{"played":0,"won":0},"sudoku":{"played":0,"won":0}}');
 function saveStats(){ lsSet("mj_su_stats", JSON.stringify(stats)); }
@@ -246,6 +304,7 @@ function showOverlay(emoji, title, text, action){
   $("overlay").hidden = false;
 }
 $("overlay-btn").addEventListener("click", function(){
+  playSound("ui");
   $("overlay").hidden = true;
   if(overlayAction) overlayAction();
 });
@@ -265,9 +324,9 @@ function show(view){
   window.scrollTo(0,0);
   if(view === "mahjong") mjResize();
 }
-$("card-mahjong").addEventListener("click", function(){ show("mahjong"); if(!mj.active) mjNewGame(); });
-$("card-sudoku").addEventListener("click", function(){ show("sudoku"); if(!su.active) suNewGame(); });
-$("btn-back").addEventListener("click", function(){ show("home"); renderStats(); });
+$("card-mahjong").addEventListener("click", function(){ playSound("ui"); show("mahjong"); if(!mj.active) mjNewGame(); });
+$("card-sudoku").addEventListener("click", function(){ playSound("ui"); show("sudoku"); if(!su.active) suNewGame(); });
+$("btn-back").addEventListener("click", function(){ playSound("ui"); show("home"); renderStats(); });
 window.addEventListener("resize", function(){ if(currentView === "mahjong") mjResize(); });
 
 // ============================================================
@@ -293,8 +352,48 @@ var DOT_PATTERNS = [null,
 ];
 var DOT_COLORS = ["#c0392b","#2471a3","#1a7a2e"];
 var CJK_FONT = "'Hiragino Sans GB','PingFang SC','Noto Sans CJK SC',sans-serif";
+var mjSkin = lsGet("mj_skin") || "classic";
+
+function natureTileSVG(suit, rank){
+  var palette = {
+    bamboo:{petal:"#e6a641",center:"#8a6430",leaf:"#5d8451",kind:"flower"},
+    circles:{petal:"#bc4056",center:"#f0c766",leaf:"#63844b",kind:"berry"},
+    characters:{petal:"#d9759a",center:"#f1c45f",leaf:"#64854e",kind:"flower"},
+    wind:{petal:"#e17a43",center:"#f3cd68",leaf:"#62824a",kind:"flower"},
+    dragon:{petal:"#7672a8",center:"#f1cc6a",leaf:"#68834d",kind:"berry"},
+    flower:{petal:"#e76f68",center:"#f4d06d",leaf:"#61854e",kind:"flower"},
+    season:{petal:"#a65d89",center:"#f1cb68",leaf:"#62854d",kind:"berry"}
+  }[suit] || {petal:"#d9759a",center:"#f1c45f",leaf:"#64854e",kind:"flower"};
+  var inner="", i;
+  if(palette.kind === "berry"){
+    var berries=[[15,25],[22,24],[28,28],[18,32],[25,35],[13,34]];
+    inner += '<path d="M12 23 Q20 12 28 20 M20 20 Q20 15 24 13" fill="none" stroke="'+palette.leaf+'" stroke-width="2" stroke-linecap="round"/>';
+    for(i=0;i<berries.length;i++){
+      var berryColor=(i%2===0)?palette.petal:"#8d3f68";
+      inner += '<circle cx="'+berries[i][0]+'" cy="'+berries[i][1]+'" r="4.2" fill="'+berryColor+'" stroke="#fff5e4" stroke-width=".7"/>';
+      inner += '<circle cx="'+(berries[i][0]-1)+'" cy="'+(berries[i][1]-1)+'" r=".9" fill="#fff8df"/>';
+    }
+    inner += '<ellipse cx="13" cy="20" rx="5" ry="2.1" transform="rotate(-35 13 20)" fill="'+palette.leaf+'"/>';
+    inner += '<ellipse cx="27" cy="18" rx="5" ry="2.1" transform="rotate(32 27 18)" fill="'+palette.leaf+'"/>';
+  } else {
+    inner += '<path d="M20 47 Q19 37 20 31 M20 40 Q12 34 11 29 M20 38 Q28 32 29 26" fill="none" stroke="'+palette.leaf+'" stroke-width="2" stroke-linecap="round"/>';
+    inner += '<ellipse cx="13" cy="36" rx="5" ry="2.3" transform="rotate(28 13 36)" fill="'+palette.leaf+'"/>';
+    inner += '<ellipse cx="27" cy="32" rx="5" ry="2.3" transform="rotate(-30 27 32)" fill="'+palette.leaf+'"/>';
+    for(i=0;i<6;i++){
+      var a=(Math.PI*2*i/6)-Math.PI/2;
+      var fx=20+Math.cos(a)*6, fy=25+Math.sin(a)*6;
+      inner += '<ellipse cx="'+fx.toFixed(1)+'" cy="'+fy.toFixed(1)+'" rx="3.5" ry="5" transform="rotate('+(i*60)+' '+fx.toFixed(1)+' '+fy.toFixed(1)+')" fill="'+palette.petal+'" stroke="#fff5e4" stroke-width=".6"/>';
+    }
+    inner += '<circle cx="20" cy="25" r="3.4" fill="'+palette.center+'" stroke="#fff5e4" stroke-width=".7"/>';
+    inner += '<circle cx="13" cy="25" r="2.2" fill="'+palette.petal+'"/><circle cx="29" cy="20" r="2.5" fill="'+palette.petal+'"/>';
+  }
+  inner += '<circle cx="32" cy="9" r="5.4" fill="#fff8e8" stroke="'+palette.leaf+'" stroke-width="1"/>';
+  inner += '<text x="32" y="11.5" text-anchor="middle" font-size="7" font-weight="bold" fill="#4b5138">'+rank+'</text>';
+  return '<svg viewBox="2 2 36 50" xmlns="http://www.w3.org/2000/svg">'+inner+'</svg>';
+}
 
 function tileSVG(suit, rank){
+  if(mjSkin === "nature") return natureTileSVG(suit,rank);
   var inner = "";
   if(suit === "circles" || suit === "bamboo"){
     var pts = DOT_PATTERNS[rank];
@@ -399,9 +498,11 @@ function mjPlace(positions, pairs){
   return placed;
 }
 
-var mj = { active:false, placed:{}, selected:null, history:[], seconds:0, timer:null, started:false };
+var mj = { active:false, placed:{}, selected:null, history:[], seconds:0, timer:null, started:false, animTimer:null, hintTimer:null };
 
 function mjNewGame(){
+  clearTimeout(mj.animTimer); clearTimeout(mj.hintTimer);
+  mj.animTimer = null; mj.hintTimer = null;
   var positions = mjPositions();
   var pairs = mjDeck();
   var placed = null, tries = 0;
@@ -421,7 +522,12 @@ function mjNewGame(){
   mjUpdateHUD();
 }
 
+function updateSkinButton(){
+  $("mj-skin").textContent = mjSkin === "nature" ? "🌸 Костяшки: цветы и ягоды" : "🌿 Костяшки: классика";
+}
 function mjRender(){
+  document.body.classList.toggle("nature-skin", mjSkin === "nature");
+  updateSkinButton();
   var board = $("mj-board");
   board.innerHTML = "";
   var keys = Object.keys(mj.placed);
@@ -432,7 +538,7 @@ function mjRender(){
   keys.forEach(function(k){
     var t = mj.placed[k];
     var el = document.createElement("div");
-    el.className = "mj-tile";
+    el.className = mjSkin === "nature" ? "mj-tile nature-tile" : "mj-tile";
     el.innerHTML = tileSVG(t.suit, t.rank);
     el.addEventListener("click", function(){ mjTap(k); });
     board.appendChild(el);
@@ -468,7 +574,9 @@ function mjRefreshStates(){
     t.el.style.display = "flex";
     var free = mjIsFree(t.pos, mj.placed);
     t.el.classList.toggle("blocked", !free);
-    t.el.classList.toggle("selected", mj.selected === k);
+    var chosen = mj.selected === k;
+    t.el.classList.toggle("selected", chosen);
+    t.el.style.zIndex = t.pos.z*100 + t.pos.y*10 + t.pos.x + (chosen ? 1000 : 0);
   });
 }
 
@@ -504,6 +612,7 @@ function mjTap(k){
   var t = mj.placed[k];
   if(!t || t.removed) return;
   if(!mjIsFree(t.pos, mj.placed)) return;
+  playSound("tap");
   if(!mj.started){ mj.started = true; mjStartTimer(); }
   if(mj.selected === k){ mj.selected = null; mjRefreshStates(); return; }
   if(mj.selected){
@@ -514,7 +623,9 @@ function mjTap(k){
       mj.selected = null;
       s.el.classList.add("removing"); t.el.classList.add("removing");
       buzz();
-      setTimeout(function(){ mjRefreshStates(); }, 220);
+      playSound("match");
+      clearTimeout(mj.animTimer);
+      mj.animTimer = setTimeout(function(){ mj.animTimer = null; mjRefreshStates(); }, 220);
       mjUpdateHUD();
       if(mjAllRemoved()) mjWin();
       else if(!mjAnyMove()) showBanner("Ходов больше нет. Попробуйте «Перемешать» или «Отменить».");
@@ -526,20 +637,40 @@ function mjTap(k){
 }
 
 function mjWin(){
+  playSound("win");
   clearInterval(mj.timer);
   mj.active = false;
   stats.mahjong.won++; saveStats();
   showOverlay("🏆", "Победа!", "Вы разобрали все кости за " + fmtTime(mj.seconds) + ". Отличная игра!", function(){ mjNewGame(); });
 }
 
-$("mj-new").addEventListener("click", function(){ mjNewGame(); });
+$("mj-new").addEventListener("click", function(){ playSound("ui"); mjNewGame(); });
+$("mj-skin").addEventListener("click", function(){
+  mjSkin = mjSkin === "classic" ? "nature" : "classic";
+  lsSet("mj_skin", mjSkin);
+  playSound("ui");
+  mjRender();
+});
 $("mj-undo").addEventListener("click", function(){
+  clearTimeout(mj.animTimer); mj.animTimer = null;
+  clearTimeout(mj.hintTimer); mj.hintTimer = null;
+  Object.keys(mj.placed).forEach(function(k){ if(mj.placed[k].el) mj.placed[k].el.classList.remove("hint"); });
   var last = mj.history.pop();
-  if(!last) return;
-  mj.placed[last[0]].removed = false;
-  mj.placed[last[1]].removed = false;
   mj.selected = null;
   hideBanner();
+  if(last){
+    var first = mj.placed[last[0]], second = mj.placed[last[1]];
+    if(first && second){
+      first.removed = false; second.removed = false;
+      if(first.el) first.el.classList.remove("removing","hint");
+      if(second.el) second.el.classList.remove("removing","hint");
+      playSound("undo");
+    } else {
+      mj.history = [];
+    }
+  } else {
+    playSound("ui");
+  }
   mjRefreshStates();
   mjUpdateHUD();
 });
@@ -562,6 +693,9 @@ $("mj-shuffle").addEventListener("click", function(){
   var placed = null, tries = 0;
   while(!placed && tries < 100){ placed = mjPlace(activePos, shuffle(pairs.slice())); tries++; }
   if(!placed) return;
+  clearTimeout(mj.animTimer); clearTimeout(mj.hintTimer);
+  mj.animTimer = null; mj.hintTimer = null;
+  playSound("shuffle");
   mj.placed = placed;
   mj.history = [];
   mj.selected = null;
@@ -570,16 +704,26 @@ $("mj-shuffle").addEventListener("click", function(){
   mjUpdateHUD();
 });
 $("mj-hint").addEventListener("click", function(){
+  clearTimeout(mj.hintTimer); mj.hintTimer = null;
   var seen = {}, found = null;
   Object.keys(mj.placed).forEach(function(k){
     var t = mj.placed[k];
     if(t.removed || !mjIsFree(t.pos, mj.placed)) return;
     if(seen[t.key] && !found) found = [seen[t.key], k];
-    else seen[t.key] = k;
+    else if(!seen[t.key]) seen[t.key] = k;
   });
-  if(!found){ showBanner("Нет доступных пар. Используйте «Перемешать» или «Отменить»."); return; }
-  found.forEach(function(k){ mj.placed[k].el.classList.add("hint"); });
-  setTimeout(function(){ found.forEach(function(k){ mj.placed[k].el.classList.remove("hint"); }); }, 1600);
+  if(!found){ showBanner("Нет доступных пар. Используйте «Перемешать» или «Отменить»."); playSound("error"); return; }
+  hideBanner();
+  mj.selected = null;
+  mjRefreshStates();
+  playSound("hint");
+  var hintEls = [mj.placed[found[0]].el,mj.placed[found[1]].el];
+  hintEls.forEach(function(el){ el.classList.add("hint"); el.style.zIndex = parseInt(el.style.zIndex,10)+1000; });
+  mj.hintTimer = setTimeout(function(){
+    hintEls.forEach(function(el){ el.classList.remove("hint"); });
+    mj.hintTimer = null;
+    mjRefreshStates();
+  },1800);
 });
 $("mj-board").addEventListener("contextmenu", function(e){ e.preventDefault(); });
 
@@ -770,6 +914,7 @@ function suRefresh(){
 }
 
 function suSelect(r, c){
+  playSound("tap");
   su.selected = [r, c];
   su.highlightNum = 0;
   suRefresh();
@@ -786,6 +931,7 @@ function suInput(n){
   if(su.givens[r][c]) return;
   if(!su.started){ su.started = true; suStartTimer(); }
   if(su.notesMode){
+    playSound("tap");
     var key = r + "," + c;
     if(!su.notes[key]) su.notes[key] = {};
     if(su.notes[key][n]) delete su.notes[key][n]; else su.notes[key][n] = true;
@@ -795,6 +941,7 @@ function suInput(n){
   su.puzzle[r][c] = n;
   delete su.notes[r+","+c];
   var wrong = (n !== su.solution[r][c]);
+  playSound(wrong ? "error" : "note");
   suRefresh();
   if(wrong){
     su.mistakes++;
@@ -814,6 +961,7 @@ function suErase(){
   if(su.givens[r][c]) return;
   su.puzzle[r][c] = 0;
   delete su.notes[r+","+c];
+  playSound("undo");
   suRefresh();
 }
 
@@ -831,6 +979,7 @@ function suHint(){
     if(!empties.length) return;
     target = empties[Math.floor(Math.random()*empties.length)];
   }
+  playSound("hint");
   if(!su.started){ su.started = true; suStartTimer(); }
   su.puzzle[target[0]][target[1]] = su.solution[target[0]][target[1]];
   su.givens[target[0]][target[1]] = true;
@@ -849,6 +998,7 @@ function suCheckWin(){
 }
 
 function suWin(){
+  playSound("win");
   clearInterval(su.timer);
   su.active = false;
   stats.sudoku.won++; saveStats();
@@ -857,10 +1007,11 @@ function suWin(){
     function(){ suNewGame(); });
 }
 
-$("su-new").addEventListener("click", function(){ suNewGame(); });
+$("su-new").addEventListener("click", function(){ playSound("ui"); suNewGame(); });
 $("su-erase").addEventListener("click", function(){ suErase(); });
 $("su-hint").addEventListener("click", function(){ suHint(); });
 $("su-notes").addEventListener("click", function(){
+  playSound("ui");
   su.notesMode = !su.notesMode;
   this.textContent = su.notesMode ? "✏️ Заметки: вкл" : "✏️ Заметки: выкл";
   this.style.background = su.notesMode ? "#e8f1ff" : "#fff";
@@ -869,6 +1020,7 @@ var diffBtns = document.querySelectorAll(".diff-btn");
 for(var di=0; di<diffBtns.length; di++){
   (function(btn){
     btn.addEventListener("click", function(){
+      playSound("ui");
       for(var j=0;j<diffBtns.length;j++) diffBtns[j].classList.remove("active");
       btn.classList.add("active");
       su.diff = btn.getAttribute("data-diff");
